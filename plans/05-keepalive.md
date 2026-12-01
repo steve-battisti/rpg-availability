@@ -57,42 +57,35 @@ Written and checked as far as this machine allows. `npm run typecheck` clean
 (now covers the Worker too), **193 tests** green, and
 `wrangler deploy --dry-run` bundles the Worker and accepts the cron trigger.
 
-### Not yet verified, and why
+### Verified against the live project — 2026-12-01
 
 | Claim | State |
 |---|---|
 | The Worker bundles, config and cron parse | verified — `wrangler deploy --dry-run` |
 | Whole project typechecks, tests pass | verified — 193/193 |
-| `0003_heartbeat.sql` runs | **unverified** — needs a Postgres |
-| `ping()` is callable with the anon key | **unverified** — check 9 |
-| `heartbeat` stays unreadable | **unverified** — check 10 |
-| The cron actually fires daily | **unverified** — needs a day |
+| `0003_heartbeat.sql` runs | **verified** — pushed, 11/11 in `verify:supabase` |
+| `ping()` is callable with the anon key | **verified** — check 10, timestamp moved |
+| `heartbeat` stays unreadable | **verified** — check 11 |
+| The cron actually fires daily | **still unverified** — see below |
 
-Docker is installed on this machine but the daemon is not reachable from WSL, so
-there was no way to run the migration against a real Postgres. The SQL has been
-read for the things that actually bite — a `language sql` function whose body is
-`update … returning` does return the scalar; RLS with no policies still lets a
-SECURITY DEFINER function owned by `postgres` through; `revoke all … from public`
-does not strip the owner — but *read* is not *ran*.
+The SQL could not be run locally while this was written (Docker is installed on
+this machine but the daemon is unreachable from WSL), so it went out read-but-not-
+run. It ran clean on the first push.
 
 ### Still owed
 
-Two commands, in this order, and then check 9 and 10 go green:
+Exactly one thing, and it needs a calendar rather than a command: **nobody has
+yet seen the cron fire.** It was deployed on 2026-12-01 and first runs at 07:00
+UTC. `verify:supabase` proves `ping()` works when called; it says nothing about
+whether Cloudflare is calling it.
 
-```bash
-npx supabase link --project-ref nwiszvzmvhygwxnqqgtz   # worktrees are never linked
-```
+Check once, the day after deploying: `heartbeat.pinged_at` in the Supabase table
+editor should be under a day old, *read before running the verifier*, which calls
+`ping()` itself and would overwrite the evidence. `TestScript.md` T10 has it.
 
-```bash
-npx supabase db push --remote
-```
-
-```bash
-cd worker/keepalive && npx wrangler secret put SUPABASE_ANON_KEY && cd ../.. && npm run deploy:keepalive
-```
-
-Both need credentials this session does not have. `supabase/README.md` says
-plainly that 0003 is unpushed, so the next session does not have to infer it.
+A second gap worth naming: nothing alerts on this. If the cron silently stops in
+March, the first symptom is the site being down in April. Living with that is a
+reasonable call for a band calendar — but it is a call, not an oversight.
 
 ### One judgement worth recording
 

@@ -2,16 +2,18 @@
 
 Project: **`nwiszvzmvhygwxnqqgtz`** — https://nwiszvzmvhygwxnqqgtz.supabase.co
 
-**Status: migrations 0001 and 0002 applied and verified against the live project
-(2026-08-27)** — 8 checks in `npm run verify:supabase` pass: anonymous sign-in is
-on, the roster seeded, RLS denies writing an unclaimed member's calendar and
-denies claiming a member directly, `claim_attempts` is unreadable by clients, and
-`claim-member` is deployed and rejects a wrong passcode.
+**Status: all three migrations applied and verified against the live project
+(2026-12-01).** All 11 checks in `npm run verify:supabase` pass: anonymous
+sign-in is on, the roster seeded, RLS denies writing an unclaimed member's
+calendar and denies claiming a member directly, `claim_attempts` is unreadable by
+clients, CORS allows every header the browser sends, `claim-member` rejects both
+a wrong passcode and an unknown member, `ping()` is callable with the anon key,
+and `heartbeat` is not readable directly.
 
-**`0003_heartbeat.sql` is written but NOT yet pushed**, and the keep-alive Worker
-is not yet deployed. Its two checks (9 and 10) will fail until it is — see
-*Keeping the project awake* below. Until it ships, the project is still liable to
-be paused for inactivity.
+**What those 11 checks do not cover: whether Cloudflare is actually calling
+`ping()` on schedule.** They prove the function works when *something* calls it.
+Only `heartbeat.pinged_at` drifting no more than a day old proves the cron is
+alive — `TestScript.md` T10.
 
 Re-run that check any time the schema or the function changes:
 
