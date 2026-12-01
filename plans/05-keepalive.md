@@ -74,18 +74,25 @@ run. It ran clean on the first push.
 
 ### Still owed
 
-Exactly one thing, and it needs a calendar rather than a command: **nobody has
-yet seen the cron fire.** It was deployed on 2026-12-01 and first runs at 07:00
-UTC. `verify:supabase` proves `ping()` works when called; it says nothing about
-whether Cloudflare is calling it.
+The `fetch` path is verified live (2026-12-01 17:20 UTC): two calls to the
+Worker's URL returned HTTP 200 with timestamps 0.2s apart, so the write is real
+and not a cached response. That exercises deploy, secret, Supabase reachability
+and `ping()` in one go.
 
-Check once, the day after deploying: `heartbeat.pinged_at` in the Supabase table
-editor should be under a day old, *read before running the verifier*, which calls
-`ping()` itself and would overwrite the evidence. `TestScript.md` T10 has it.
+**It does not exercise the cron.** `scheduled` and `fetch` are separate handlers
+behind separate Cloudflare registrations; a Worker can serve its URL perfectly
+while having no cron attached at all. The first scheduled run is 07:00 UTC on
+2026-12-02. Confirm it the way `TestScript.md` T10 says: read `heartbeat.pinged_at`
+in the table editor *before* running anything that calls `ping()` — both the
+verifier and the Worker URL overwrite the evidence.
 
-A second gap worth naming: nothing alerts on this. If the cron silently stops in
-March, the first symptom is the site being down in April. Living with that is a
-reasonable call for a band calendar — but it is a call, not an oversight.
+Nothing alerts if the cron silently stops. If it dies in March the first symptom
+is the site being down in April. That is an accepted trade for a band calendar,
+but it is a call, not an oversight.
+
+Cosmetic, unfixed: the Worker echoes PostgREST's raw JSON, so the timestamp
+comes back quoted — `ok — heartbeat.pinged_at = "2026-12-01T17:20:19.93998+00:00"`.
+Harmless, and not worth a redeploy on its own.
 
 ### One judgement worth recording
 
