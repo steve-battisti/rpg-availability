@@ -64,3 +64,30 @@ next to it. Here, three sibling commands in the same script (`config push`,
 `secrets set`, `functions deploy`) are remote-only and need no flag, so the one
 that does need it reads like noise and invites a future cleanup that reintroduces
 the bug.
+
+## "Green here" is a claim about this worktree, not about the repo — 2026-12-01
+
+Twice in one session, a handover step failed on Steve's machine while passing in
+the worktree it was written in:
+
+1. `npx supabase db push` — copied from a script written in August, broken by a
+   CLI default that flipped to local since (see the entry above).
+2. `npm run typecheck:worker` — added `@cloudflare/workers-types`, ran install,
+   watched it pass, committed. It fails for anyone who pulls and does not
+   `npm install`, with `TS2688: Cannot find type definition file`.
+
+Both are the same mistake wearing different clothes: **the thing verified was
+"it works in the state my shell happens to be in", and the thing handed over was
+a command for a different machine.** A worktree is especially good at hiding
+this, because it shares a repo but not `node_modules`, not `.env.local`, and not
+the Supabase link in `supabase/.temp/`.
+
+**Rule:** when a change adds a dependency, a config file, or a CLI step, the
+handover note says what has to be *installed or linked* first, not just what to
+run. For a new npm dependency that is always `npm install` — say so in the same
+breath as the command, because the person running it just pulled and has no
+reason to suspect their tree is stale.
+
+**Cheap check before handing over a command:** ask what in this directory is not
+in git. `node_modules/`, `.env.local`, `supabase/.temp/`, `.wrangler/`. If the
+command depends on any of them, that dependency is part of the instruction.
