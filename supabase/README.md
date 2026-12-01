@@ -87,9 +87,26 @@ Then deploy the Worker, once:
 cd worker/keepalive && npx wrangler secret put SUPABASE_ANON_KEY
 ```
 
+The value is `VITE_SUPABASE_ANON_KEY` from `.env.local` — **not** the
+`service_role` key, which bypasses every policy in this file and has no business
+here. `.env.local` is gitignored, so a worktree will not have one; it lives in
+the primary checkout. To avoid handling the value at all:
+
+```bash
+grep '^VITE_SUPABASE_ANON_KEY=' ../../.env.local | cut -d= -f2- | npx wrangler secret put SUPABASE_ANON_KEY
+```
+
+**Wrangler will say the Worker does not exist and offer to create it. Say yes.**
+`secret put` runs before the first deploy, so there is nothing yet for the secret
+to attach to; it creates an empty Worker under the same name the deploy then
+fills in. Nothing is stranded.
+
 ```bash
 npm run deploy:keepalive
 ```
+
+Save the URL that prints — it is the on-demand ping, and the only way to test
+this without waiting for 07:00 UTC.
 
 `heartbeat.pinged_at` doubles as the answer to "is the cron still running?" —
 visible in Table editor without `wrangler tail`. Note that
