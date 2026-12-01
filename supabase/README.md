@@ -95,8 +95,13 @@ here. `.env.local` is gitignored, so a worktree will not have one; it lives in
 the primary checkout. To avoid handling the value at all:
 
 ```bash
-grep '^VITE_SUPABASE_ANON_KEY=' ../../.env.local | cut -d= -f2- | npx wrangler secret put SUPABASE_ANON_KEY
+grep '^VITE_SUPABASE_ANON_KEY=' ../../.env.local | cut -d= -f2- | tr -d '\r\n' | npx wrangler secret put SUPABASE_ANON_KEY
 ```
+
+`tr -d` is not decoration: `grep` emits a trailing newline, and a newline inside
+an HTTP header value is not something you want to debug. Prefer this to pasting.
+The key is ~208 characters, and a truncated paste at the prompt fails in a way
+that looks nothing like a truncated paste — see below.
 
 **Wrangler will say the Worker does not exist and offer to create it. Say yes.**
 `secret put` runs before the first deploy, so there is nothing yet for the secret
@@ -114,6 +119,12 @@ this without waiting for 07:00 UTC.
 visible in Table editor without `wrangler tail`. Note that
 `npm run verify:supabase` calls `ping()` too, so check that timestamp *before*
 running the verifier, not after (`TestScript.md` T10).
+
+If the Worker answers `failed — HTTP 401 {"message":"Invalid API key"}`, the
+stored secret is wrong — not the deploy, not the migration. That response proves
+the Worker is running and reaching Supabase; only the key is bad. Re-run the
+`secret put` above. **A secret change takes effect on its own; there is no need
+to redeploy.**
 
 Two things that look like bugs and are not:
 
