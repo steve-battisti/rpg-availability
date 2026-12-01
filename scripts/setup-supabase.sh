@@ -25,7 +25,12 @@ echo "==> Linking project $PROJECT_REF"
 npx supabase link --project-ref "$PROJECT_REF"
 
 echo "==> Pushing schema and RLS policies"
-npx supabase db push
+# --remote is load-bearing. The CLI used to default `db push` to the linked
+# project; by 3.x it defaults to a *local* Docker stack and fails with
+# ECONNREFUSED on 127.0.0.1:54322 if one is not running. The sibling commands
+# below (config push, secrets set, functions deploy) are remote-only and need
+# no flag, which is exactly why this one is easy to miss.
+npx supabase db push --remote
 
 echo "==> Enabling anonymous sign-ins"
 # The identity model is anonymous sessions; nothing works without this.

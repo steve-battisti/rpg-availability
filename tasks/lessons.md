@@ -39,3 +39,28 @@ two failures, which then could not be reproduced.
 inside the script instead — `npm run deploy` now runs `typecheck && test &&
 build` before it uploads anything, so the chain cannot be bypassed by how it
 happens to be invoked from a shell.
+
+## A command committed into a script is a claim about a CLI version — 2026-11-30
+
+Wrote `npx supabase db push` into the deploy steps for migration 0003. It failed
+for Steve with `ECONNREFUSED 127.0.0.1:54322`: the Supabase CLI used to default
+`db push` to the linked remote project, and by 3.x it defaults to a **local**
+Docker stack. It now needs `--remote`.
+
+The command was not invented — it was copied from `scripts/setup-supabase.sh`,
+which was written in August and worked then. So the same break was already
+sitting in the setup script, where it would have surfaced as "the one-shot setup
+script is broken" at the worst possible moment.
+
+**Rule:** before putting a third-party CLI invocation into a script, a plan or a
+README, run its `--help` against the version actually installed. Copying the
+convention from an existing in-repo script is *not* verification — it inherits
+whatever that script's author assumed, including defaults that have since
+flipped. The cost is one `--help`; the cost of skipping it is a broken command in
+the one file someone reaches for when they are already stuck.
+
+**Corollary:** when a flag turns out to be load-bearing, say *why* in a comment
+next to it. Here, three sibling commands in the same script (`config push`,
+`secrets set`, `functions deploy`) are remote-only and need no flag, so the one
+that does need it reads like noise and invites a future cleanup that reintroduces
+the bug.
