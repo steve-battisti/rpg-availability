@@ -67,3 +67,11 @@ a migration, not a feature — revisit only if the lineup actually changes.
 
 ## R7 — Platform
 - Web app, mobile-responsive. Cloudflare Pages hosting is acceptable.
+- **Must stay free to run, and must stay up between bursts of use.** Those two
+  pull against each other: Supabase pauses a Free-plan project after about a
+  week of inactivity, and a band calendar is quiet for longer than that as a
+  matter of course. Staying on the free plan therefore requires something to
+  touch the database on a schedule — a Cloudflare Worker cron, per plan 05.
+- Paying for Pro to avoid that is explicitly out of scope. So is migrating off
+  Supabase: this app leans on RLS, anonymous auth, an edge function and
+  realtime, so a provider swap means rewriting the permission model.

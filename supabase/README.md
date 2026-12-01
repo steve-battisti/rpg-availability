@@ -2,11 +2,16 @@
 
 Project: **`nwiszvzmvhygwxnqqgtz`** — https://nwiszvzmvhygwxnqqgtz.supabase.co
 
-**Status: applied and verified against the live project (2026-08-27).**
-All 8 checks in `npm run verify:supabase` pass — anonymous sign-in is on, the
-roster seeded, RLS denies writing an unclaimed member's calendar and denies
-claiming a member directly, `claim_attempts` is unreadable by clients, and
+**Status: migrations 0001 and 0002 applied and verified against the live project
+(2026-08-27)** — 8 checks in `npm run verify:supabase` pass: anonymous sign-in is
+on, the roster seeded, RLS denies writing an unclaimed member's calendar and
+denies claiming a member directly, `claim_attempts` is unreadable by clients, and
 `claim-member` is deployed and rejects a wrong passcode.
+
+**`0003_heartbeat.sql` is written but NOT yet pushed**, and the keep-alive Worker
+is not yet deployed. Its two checks (9 and 10) will fail until it is — see
+*Keeping the project awake* below. Until it ships, the project is still liable to
+be paused for inactivity.
 
 Re-run that check any time the schema or the function changes:
 
@@ -48,6 +53,60 @@ stored, and neither the hash nor the salt reaches the browser.
 
 Last step, by hand: put the anon key in `.env.local` from
 Project Settings → API → **anon public**.
+
+## Keeping the project awake
+
+A Free-plan project is paused after about a week of inactivity, and this band
+goes quiet for longer than that routinely. A paused project keeps its data and
+can be restored from the dashboard for roughly a year, but the site is dark
+until someone does — so a Cloudflare Worker pings it once a day instead.
+
+Migration `0003_heartbeat.sql` adds the target: a one-row `heartbeat` table with
+RLS on and no policies, plus `public.ping()`, a SECURITY DEFINER function that
+moves its timestamp. The Worker calls that function with the **anon key** and
+holds nothing else, so it is no more privileged than the browser bundle.
+
+Push the migration — **`--remote` is required**, or the CLI targets a local
+Docker stack and dies with `ECONNREFUSED` on `127.0.0.1:54322`. Don't re-run
+`setup-supabase.sh` for this: it would also reset the passcode secret.
+
+```bash
+npx supabase db push --remote
+```
+
+If that says the project is not linked, link it first. Worktrees never inherit
+the link, because `supabase/.temp/` is gitignored:
+
+```bash
+npx supabase link --project-ref nwiszvzmvhygwxnqqgtz
+```
+
+Then deploy the Worker, once:
+
+```bash
+cd worker/keepalive && npx wrangler secret put SUPABASE_ANON_KEY
+```
+
+```bash
+npm run deploy:keepalive
+```
+
+`heartbeat.pinged_at` doubles as the answer to "is the cron still running?" —
+visible in Table editor without `wrangler tail`. Note that
+`npm run verify:supabase` calls `ping()` too, so check that timestamp *before*
+running the verifier, not after (`TestScript.md` T10).
+
+Two things that look like bugs and are not:
+
+- `GET /rest/v1/rpc/ping` returns 404. `ping()` is VOLATILE, so PostgREST only
+  exposes it over POST. The Worker posts.
+- `select` on `heartbeat` returns no rows for every client. That is the point:
+  the only way in is `ping()`, which can reach one row and carries no app data.
+
+**Not GitHub Actions.** GitHub disables scheduled workflows after 60 days of
+repository inactivity — the exact failure mode being defended against, and it
+happens silently. A keep-alive that switches itself off when the repo goes quiet
+is worse than none, because it still looks like it is working.
 
 ## How the permission model actually works
 

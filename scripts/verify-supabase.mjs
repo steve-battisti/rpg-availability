@@ -13,6 +13,10 @@
  * Side effects on the live project: one anonymous user and one failed
  * claim_attempts row per run. Both are harmless — the rate limit keys on the
  * session id, and each run gets a fresh one, so this can never lock out a member.
+ *
+ * It also moves `heartbeat.pinged_at`, which is the signal for "is the keep-alive
+ * cron still running?". So a fresh timestamp right after a verify run proves
+ * nothing about the cron — check it before running this, not after.
  */
 
 import { readFileSync } from 'node:fs';
@@ -156,7 +160,33 @@ check(
   unknownStatus ? `HTTP ${unknownStatus}` : 'accepted an unknown member',
 );
 
-// --- 9. realtime actually delivers (optional) -------------------------------
+// --- 9. the keep-alive ping works with nothing but the anon key -------------
+// The Cloudflare cron Worker (worker/keepalive/) has no credentials beyond the
+// public anon key. If this breaks, the project pauses after about a week and the
+// site goes dark — a failure that shows up as "the app is down" with nothing in
+// any log, so it is worth a check here rather than a surprise in six weeks.
+const { data: firstPing, error: firstPingError } = await supabase.rpc('ping');
+const { data: secondPing } = await supabase.rpc('ping');
+check(
+  'ping() is callable with the anon key and moves the timestamp',
+  Boolean(firstPing) && Boolean(secondPing) && new Date(secondPing) > new Date(firstPing),
+  firstPingError
+    ? `${firstPingError.code}: ${firstPingError.message.slice(0, 60)} — is 0003 pushed?`
+    : `${firstPing} → ${secondPing}`,
+);
+
+// --- 10. the heartbeat table itself stays shut ------------------------------
+// RLS is on with no policies, exactly like claim_attempts. The only way in is
+// ping(), which can touch one row and nothing else. If a policy ever gets added
+// here by reflex, this catches it.
+const { data: heartbeatRows } = await supabase.from('heartbeat').select('pinged_at').limit(1);
+check(
+  'heartbeat is not readable directly',
+  !heartbeatRows || heartbeatRows.length === 0,
+  'only public.ping() may touch it',
+);
+
+// --- 11. realtime actually delivers (optional) ------------------------------
 // Needs a service-role key to write a row the anon session can then observe.
 // Skipped without one rather than silently not testing: adding the table to the
 // publication is the step that was missed the first time, and a subscription to

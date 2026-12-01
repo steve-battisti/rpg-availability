@@ -99,3 +99,23 @@ Needs two people, or two devices.
 1. Turn on airplane mode. Tap a date.
 2. **Expect:** the cell changes immediately, then reverts, and an error banner
    appears. It must not silently pretend the change saved.
+
+## T10 — The project is still awake after a quiet stretch
+
+This one needs calendar time rather than a phone, and no script can stand in for
+it: `npm run verify:supabase` proves `ping()` *works today*, not that the cron
+ran last Tuesday.
+
+1. Find a stretch where nobody has opened the app for a week or more — after a
+   run of gigs is booked and the band goes quiet is the natural moment.
+2. Open the app. **Expect:** it loads normally. If instead it hangs or errors on
+   the roster, the Supabase project paused — the keep-alive is not running.
+3. Either way, open the Supabase dashboard → Table editor → `heartbeat`.
+   **Expect:** `pinged_at` is within the last day.
+   - If it is days old, the Cloudflare cron has stopped. Check the Worker's cron
+     log in the Cloudflare dashboard; a failing ping throws, so failures are
+     visible there rather than silent.
+   - Do **not** run `npm run verify:supabase` before looking. It calls `ping()`
+     itself, so it would overwrite the one piece of evidence you came for.
+4. To test the ping without waiting a day, open the Worker's URL in a browser.
+   **Expect:** `ok — heartbeat.pinged_at = <now>`.

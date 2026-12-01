@@ -1,0 +1,25 @@
+# The keep-alive cron. Deployed separately from the site itself, which goes out
+# as a Pages project via `npm run deploy` — Pages has no cron triggers, so this
+# has to be a Worker.
+#
+#   npm run deploy:keepalive
+#
+# One-time, before the first deploy:
+#
+#   cd worker/keepalive && npx wrangler secret put SUPABASE_ANON_KEY
+
+name = "rpg-availability-keepalive"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[triggers]
+# Daily, 07:00 UTC. The pause threshold is about a week, so a day's interval
+# leaves six consecutive failures of slack before the project actually goes
+# down. Every two days would also do; the request costs nothing either way.
+crons = ["0 7 * * *"]
+
+[vars]
+# Public — the project ref is already in supabase/README.md and the URL ships in
+# the browser bundle. The anon key is a secret only in the sense that it does
+# not belong in git; see the header.
+SUPABASE_URL = "https://nwiszvzmvhygwxnqqgtz.supabase.co"

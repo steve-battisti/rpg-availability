@@ -5,13 +5,15 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck:worker",
+    "typecheck:worker": "tsc --noEmit -p worker/keepalive",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "shot": "BUILD_PREVIEW=1 vite build && node scripts/shot.mjs",
     "verify:supabase": "node scripts/verify-supabase.mjs",
-    "deploy": "npm run typecheck && npm run test && npm run build && wrangler pages deploy dist --project-name=rpg-availability --branch=main --commit-dirty=true"
+    "deploy": "npm run typecheck && npm run test && npm run build && wrangler pages deploy dist --project-name=rpg-availability --branch=main --commit-dirty=true",
+    "deploy:keepalive": "npm run typecheck:worker && wrangler deploy --config worker/keepalive/wrangler.toml"
   },
   "repository": {
     "type": "git",
@@ -27,6 +29,7 @@
   "homepage": "https://github.com/steve-battisti/rpg-availability#readme",
   "private": true,
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
